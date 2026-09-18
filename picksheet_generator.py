@@ -123,7 +123,7 @@ def build_pick_sheets(consolidated: pd.DataFrame) -> dict[str, pd.DataFrame]:
     df["_Route Lateral Number"] = parsed.apply(lambda item: item.route_key[3])
     df["_Route Lateral"] = parsed.apply(lambda item: item.route_key[4])
 
-    special_locations = df["Exception Reason"] == "Special non-numeric location"
+    special_locations = df["Exception Reason"] == "Special non-standard location"
     df.loc[special_locations, "_Route Aisle"] = -1
     df.loc[special_locations, "_Route Bay"] = -1
     df.loc[special_locations, "_Route Vertical"] = ""

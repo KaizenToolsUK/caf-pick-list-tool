@@ -75,6 +75,7 @@ def main() -> None:
 - Aisles `01` to `10` are always ground-level, even when the location does not follow the full four-variable format.
 - Locations from `65-01-X-XX` to `65-06-X-XX` are treated as ground-level picks.
 - For aisles above `10`, vertical `A` is ground-level and `B+` is height/FLT.
+- Any non-empty location that does not match the standard numerical format is retained on the height/FLT pick sheet.
             """
         )
 

@@ -35,6 +35,7 @@ MASTER_COLUMNS = [
     "Part",
     "Description",
     "Issue Qty.",
+    "Lot / Expiry",
     "Requisition Reference",
     "Comments",
 ]
@@ -46,6 +47,7 @@ COVER_COLUMNS = [
     "Part",
     "Description",
     "Issue Qty.",
+    "Lot / Expiry",
     "From Bin",
     "Comments",
 ]
@@ -58,6 +60,7 @@ DISPLAY_NAMES = {
     "Part": "Part",
     "Description": "Description",
     "Issue Qty.": "Qty",
+    "Lot / Expiry": "Lot / Expiry",
     "Requisition Reference": "Issue Number",
     "Comments": "Comments",
 }
@@ -341,8 +344,36 @@ def _with_table_columns(df: pd.DataFrame) -> pd.DataFrame:
         output["Symbol"] = ""
     output["Picked"] = ""
     output["Missing"] = ""
+    output["Lot / Expiry"] = output.apply(_lot_expiry_value, axis=1)
     output["Comments"] = ""
     return output
+
+
+def _lot_expiry_value(row: pd.Series) -> str:
+    lot_value = _clean_data_value(row.get("Lot", ""))
+    expiry_value = row.get("Expiration Date", "")
+
+    if lot_value and lot_value != "*":
+        return lot_value
+
+    formatted_expiry = _format_expiry_value(expiry_value)
+    if formatted_expiry:
+        return formatted_expiry
+    return lot_value
+
+
+def _format_expiry_value(value: object) -> str:
+    if pd.isna(value) or not str(value).strip():
+        return ""
+    if hasattr(value, "strftime"):
+        return value.strftime("%d/%m/%Y")
+    return str(value).strip()
+
+
+def _clean_data_value(value: object) -> str:
+    if pd.isna(value):
+        return ""
+    return str(value).strip()
 
 
 def _table_row_heights(table_kind: str, row_count: int) -> list[float] | None:
@@ -354,12 +385,12 @@ def _table_row_heights(table_kind: str, row_count: int) -> list[float] | None:
 
 
 def _master_col_widths(available_width: float) -> list[float]:
-    weights = [0.055, 0.06, 0.06, 0.12, 0.13, 0.245, 0.055, 0.085, 0.19]
+    weights = [0.05, 0.055, 0.055, 0.105, 0.115, 0.20, 0.045, 0.085, 0.08, 0.21]
     return [available_width * weight for weight in weights]
 
 
 def _single_cover_col_widths(available_width: float) -> list[float]:
-    weights = [0.06, 0.065, 0.065, 0.14, 0.29, 0.065, 0.11, 0.205]
+    weights = [0.055, 0.055, 0.055, 0.125, 0.255, 0.05, 0.095, 0.12, 0.19]
     return [available_width * weight for weight in weights]
 
 
@@ -715,7 +746,7 @@ def _special_location_summary(df: pd.DataFrame, styles: dict[str, ParagraphStyle
     if not special_locations:
         return None
     return Paragraph(
-        f"SPECIAL/NON-NUMERIC LOCATIONS: <b>{'; '.join(special_locations)}</b>",
+        f"NON-STANDARD LOCATIONS - HEIGHT/FLT: <b>{'; '.join(special_locations)}</b>",
         styles["MetaBold"],
     )
 
@@ -724,13 +755,16 @@ def _special_location_values(df: pd.DataFrame) -> list[str]:
     if df.empty or "From Bin" not in df.columns:
         return []
 
+    if "Parsed Aisle" in df.columns:
+        locations = df.loc[df["Parsed Aisle"].isna(), "From Bin"]
+    else:
+        locations = df["From Bin"]
+
     values = []
-    for value in df["From Bin"].fillna("").astype(str):
-        for candidate in value.split(","):
-            text = candidate.strip()
-            if text and any(char.isalpha() for char in text) and not any(char.isdigit() for char in text):
-                if text not in values:
-                    values.append(text)
+    for value in locations.fillna("").astype(str):
+        text = value.strip()
+        if text and text not in values:
+            values.append(text)
     return values
 
 
@@ -742,24 +776,27 @@ def _combine_pdf_rows(df: pd.DataFrame) -> pd.DataFrame:
     working["_Original Order"] = range(len(working))
     working["_Req Key"] = working["Requisition Reference"].fillna("").astype(str).str.strip()
     working["_Part Key"] = working["Part"].fillna("").astype(str).str.strip()
+    working["_Location Key"] = working.get("From Bin", pd.Series("", index=working.index)).fillna("").astype(str).str.strip()
+    working["_Lot Expiry Key"] = working.apply(_lot_expiry_value, axis=1)
 
     rows = []
-    for _, group in working.groupby(["_Req Key", "_Part Key"], sort=False, dropna=False):
+    group_columns = ["_Req Key", "_Part Key", "_Location Key", "_Lot Expiry Key"]
+    for _, group in working.groupby(group_columns, sort=False, dropna=False):
         first = group.iloc[0].copy()
         first["Issue Qty."] = _combined_quantity(group["Issue Qty."])
         for column in group.columns:
-            if column in {"Issue Qty.", "_Req Key", "_Part Key"}:
+            if column == "Issue Qty." or column in group_columns:
                 continue
             if column == "_Original Order":
                 first[column] = group[column].min()
-            elif column in {"From Bin", "Source File", "Line"}:
+            elif column in {"Source File", "Line"}:
                 first[column] = _join_unique_values(group[column])
             else:
                 first[column] = _first_non_empty(group[column])
         rows.append(first)
 
     combined = pd.DataFrame(rows).sort_values("_Original Order", kind="stable")
-    return combined.drop(columns=["_Original Order", "_Req Key", "_Part Key"], errors="ignore").reset_index(drop=True)
+    return combined.drop(columns=["_Original Order", *group_columns], errors="ignore").reset_index(drop=True)
 
 
 def _combined_quantity(values: pd.Series) -> object:

@@ -62,9 +62,7 @@ def parse_location(value: Any) -> ParsedLocation:
             bay = int(short_match.group("bay"))
             if 1 <= aisle <= 10:
                 return ParsedLocation(raw, aisle, bay, None, None, "Ground-level", None)
-        if _is_special_text_location(raw):
-            return ParsedLocation(raw, None, None, None, None, "Ground-level", "Special non-numeric location")
-        return _exception(raw, "Unparseable location")
+        return ParsedLocation(raw, None, None, None, None, "Height/FLT", "Special non-standard location")
 
     aisle = int(match.group("aisle"))
     bay = int(match.group("bay"))
@@ -110,6 +108,3 @@ def _exception(raw: str, reason: str) -> ParsedLocation:
         exception_reason=reason,
     )
 
-
-def _is_special_text_location(raw: str) -> bool:
-    return any(char.isalpha() for char in raw) and not any(char.isdigit() for char in raw)

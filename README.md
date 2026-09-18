@@ -32,7 +32,7 @@ Classification:
 - Aisles above `10` with vertical `A`: ground-level
 - Aisles above `10` with vertical `B` or later: height/FLT
 - Missing or unparseable locations outside aisles `01` to `10`: held for review and excluded from the PDF pick sheets
-- Text-only special locations, for example `UNDER QUERY` or `OH GOODS OUT`, are retained in the ground-level pick output and called out at the top of the master pick list.
+- Any non-empty location that does not match the standard numerical format is retained in the height/FLT pick output and called out at the top of the master pick list.
 
 Route sort:
 
@@ -56,6 +56,8 @@ PDF format:
 - Every master pick list and goods-out page includes a left-hand `Depot` column using the first three characters of the Depot Name.
 - Rows are shaded with light grey tones by Depot Name so depots remain distinguishable in grayscale.
 - PDF rows with the same Requisition Number and SKU code are combined, with quantities summed.
+- Quantities are combined only when Requisition Number, SKU, location, lot and expiry information match.
+- A single `Lot / Expiry` column uses the Lot value and falls back to Expiration Date when required.
 - Every PDF table includes picked and missing confirmation boxes.
 - Every master pick list and goods-out page includes a right-hand comments column.
 - The Depot Name is shown in uppercase in the goods-out page title band.
